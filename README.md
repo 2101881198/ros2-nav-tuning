@@ -8,6 +8,19 @@
 
 *A Claude Code skill (in Chinese) for tuning and debugging ROS 2 SLAM and Nav2 on real robots, especially Ackermann cars in narrow passages. It includes analysis scripts that read rosbag2 files without a ROS installation.*
 
+## 实际效果
+
+[![小车自动穿过窄口、绕开楼梯口，左边是车上相机，右边是同一时刻的 RViz](docs/demo.gif)](docs/demo.mp4)
+
+*4 倍速预览，[点这里看 43 秒完整视频](docs/demo.mp4)。左边是车上的相机，右边是同一时刻的 RViz。*
+
+- 车宽约 20 cm，先穿过约 44 cm 的窄口，再走 40–48 cm 宽的通道，最后在楼梯口前转弯绕开。
+- 绿线是规划的路线，全程只算了一次；红色箭头是目标点。
+- 黑色大块是手工加的楼梯禁区。雷达看不见楼梯口，原来的地图上那里是空地。
+- 车周围的彩色块是局部代价地图。
+
+这是其中一次成功的去程，用时 36 秒。最后一版参数到录制时共跑了 4 次，都通过了，样本还小。
+
 ## 能帮上什么忙
 
 - 建图重影、不闭环，怎么给建图参数客观打分

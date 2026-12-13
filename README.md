@@ -10,9 +10,9 @@
 
 ## 实际效果
 
-[![小车自动穿过窄口、绕开楼梯口，左边是车上相机，右边是同一时刻的 RViz](docs/demo.gif)](docs/demo.mp4)
+[![小车自动穿过窄口、绕开楼梯口，左边是车上相机，右边是同一时刻的 RViz](docs/demo.gif)](https://github.com/2101881198/ros2-nav-tuning/raw/main/docs/demo.mp4)
 
-*4 倍速预览，[点这里看 43 秒完整视频](docs/demo.mp4)。左边是车上的相机，右边是同一时刻的 RViz。*
+*4 倍速预览，[下载 43 秒原速视频（3 MB）](https://github.com/2101881198/ros2-nav-tuning/raw/main/docs/demo.mp4)。左边是车上的相机，右边是同一时刻的 RViz。*
 
 - 车宽约 20 cm，先穿过约 44 cm 的窄口，再走 40–48 cm 宽的通道，最后在楼梯口前转弯绕开。
 - 绿线是规划的路线，全程只算了一次；红色箭头是目标点。

@@ -4,6 +4,8 @@
 
 来自一台阿克曼小车几天的实际调试：从建图重影，到自动穿过约 44 cm 宽的窄口。留下的不是一组“最佳参数”，而是一套做法：先用录制数据找出哪一层出错，再只改那一处，再验证。没用的尝试和判断错的地方也都写了。
 
+用法分两种：车**已经出问题**，从现象速查表进；**新车从零开始**，按 [first-setup.md](ros2-nav-tuning/references/first-setup.md) 一步步来。
+
 *A Claude Code skill (in Chinese) for tuning and debugging ROS 2 SLAM and Nav2 on real robots, especially Ackermann cars in narrow passages. It includes analysis scripts that read rosbag2 files without a ROS installation.*
 
 ## 能帮上什么忙
@@ -13,6 +15,7 @@
 - 过不去门口和窄通道，车贴墙走、越走越偏
 - 代价地图乱飘，里程计航向出错
 - 楼梯口、玻璃这类雷达看不见的危险怎么封
+- 新车第一次该按什么顺序调，怎样才算调好了
 
 ## 安装
 

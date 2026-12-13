@@ -1,6 +1,6 @@
 ---
 name: ros2-nav-tuning
-description: ROS2 小车建图与导航的调参和排障方法（Cartographer、AMCL、EKF、Nav2，在 Humble 的阿克曼小车上验证过）。只要用户在真车上遇到建图重影或不闭环、定位漂移、规划失败（no valid path、Starting point in lethal space、trajectory is not feasible）、过不去门口或窄通道、车贴墙走或越走越偏、停住来回倒车、代价地图乱飘、手柄延迟，或者要调 Smac、TEB、RPP、costmap、Cartographer 参数，都要先用这个 skill，即使用户没说“调参”。Tuning and debugging ROS 2 SLAM and Nav2 on real robots, especially Ackermann cars and narrow passages - use it for map ghosting, localization drift, planner or controller failures, robots getting stuck or hugging walls, and costmap problems.
+description: ROS2 小车建图与导航的调参和排障方法（Cartographer、AMCL、EKF、Nav2，在 Humble 的阿克曼小车上验证过）。只要用户在真车上遇到建图重影或不闭环、定位漂移、规划失败（no valid path、Starting point in lethal space、trajectory is not feasible）、过不去门口或窄通道、车贴墙走或越走越偏、停住来回倒车、代价地图乱飘、手柄延迟，第一次给新车或换了底盘、雷达的车调建图导航，或者要调 Smac、TEB、RPP、costmap、Cartographer 参数，都要先用这个 skill，即使用户没说“调参”。Tuning and debugging ROS 2 SLAM and Nav2 on real robots, especially Ackermann cars and narrow passages - use it for map ghosting, localization drift, planner or controller failures, robots getting stuck or hugging walls, costmap problems, and first-time setup of a new robot.
 ---
 
 # ROS2 建图与导航调参
@@ -17,6 +17,28 @@ description: ROS2 小车建图与导航的调参和排障方法（Cartographer�
 - **改配置前先备份**，文件名带上日期或原因。先确认改的是运行时真正加载的那份：`src` 和 `install` 常常各有一份。
 - **只停自己启动的程序。** 别人的导航、录制可能正在用。
 
+## 从哪里开始
+
+- **有明确的现象**：先对下面的表。对上了就直接查那一项，不用从头来；查完没问题，再走“工作流程”从底层往上查。
+- **表里没有，或者几种现象混在一起**：直接走“工作流程”。
+- **新车、刚换底盘或雷达、从没调过**：按 `references/first-setup.md` 的顺序做一遍，比出了问题再倒查快得多。
+
+表里的“常见原因”只是最该先验证的猜测，不是结论，仍要用数据确认。
+
+| 现象 | 先查 | 常见原因 | 详见 |
+|---|---|---|---|
+| 建图重影，转弯后墙变两层 | `check_heading.py` | EKF 融合了不准的航向；陀螺仪零偏 | `references/odometry.md` |
+| 绕一圈回来对不上 | 是否回到起点、朝向是否相同 | 没有闭环；里程计权重太高 | `references/mapping.md` |
+| 路线穿过没建图的区域，规划很慢 | `check_map.py` | `free_thresh` 把未知当空地 | `references/map-and-localization.md` |
+| `no valid path found`，但地图上明明有路 | 只用静态地图试算 | 全局代价地图叠加了实时雷达，墙被加厚 | `references/planning.md` |
+| `Starting point in lethal space` | `analyze_run.py` 看离墙距离 | 外扩太大；车已经偏到墙边；目标或起点压着黑点 | `references/planning.md` |
+| `trajectory is not feasible` | 局部代价地图分辨率 | 格子太粗；TEB 自己改了路线 | `references/planning.md` |
+| 越走越贴一侧墙 | `analyze_run.py` 看“路线算了几次” | 行为树每秒从偏掉的位置重算 | `references/planning.md` |
+| 路线不在通道正中 | 先算物理上限 | 两侧代价区重叠，中间和边上一样贵 | `references/planning.md` |
+| 代价地图里墙糊成扇形、整块乱转 | `check_heading.py` | 里程计航向出错，局部代价地图又在 odom 坐标系 | `references/costmap-and-safety.md` |
+| 推手柄没反应，一顿一顿 | `/joy` 的 QoS、有谁在发 `/cmd_vel` | 可靠传输加深度 1；手柄空闲时一直发 0 | `references/odometry.md` |
+| 重启导航后定位不对 | 雷达点贴墙比例 | 初始位姿不准；停在玻璃旁或相似的通道里 | `references/map-and-localization.md` |
+
 ## 工作流程
 
 ### 1. 把现象变成数据
@@ -31,7 +53,7 @@ ros2 bag record -o run1 /tf /tf_static /scan /odom /imu/data_raw /cmd_vel /plan 
 
 ### 2. 从底层往上查
 
-下层的错会伪装成上层的问题，所以按顺序来，前一层没过就先别看后一层。
+速查表已经指到某一层时，先查那一层，再往下看一层确认根源不在下面。没有线索时从头来：下层的错会伪装成上层的问题，前一层没过就先别看后一层。
 
 | 层 | 查什么 | 合格的样子 | 工具 |
 |---|---|---|---|
@@ -43,9 +65,9 @@ ros2 bag record -o run1 /tf /tf_static /scan /odom /imu/data_raw /cmd_vel /plan 
 | 跟踪 | 实际走的和最初路线差多少 | 偏差不随时间变大 | `scripts/analyze_run.py` |
 | 行为树 | 失败后做了什么 | 不会因为一次规划失败就卡死 | 导航日志 |
 
-### 3. 先算物理上限
+### 3. 窄处先算物理上限
 
-调参前先算一笔账，决定值不值得调：
+过窄口、贴墙、走不到正中这类问题，调参前先算一笔账，决定值不值得调。建图重影、手柄延迟这些和余量无关的，跳过这一步。
 
 - 每侧最多能留 = (最窄处实测宽度 − 车宽) ÷ 2。边走边转弯时还要更小。
 - 会吃掉它的 = 定位误差 + 跟踪偏差 + 地图一格的取整误差。
@@ -66,21 +88,16 @@ ros2 bag record -o run1 /tf /tf_static /scan /odom /imu/data_raw /cmd_vel /plan 
 
 每次汇报都分开说：实车跑过几次、成功几次；哪些只是离线结果；哪些是推测。几项一起改的，不要说是其中某一项起了作用。发现自己前面说错了，直接更正。
 
-## 现象速查
+### 7. 怎样算调好了
 
-| 现象 | 先查 | 常见原因 | 详见 |
-|---|---|---|---|
-| 建图重影，转弯后墙变两层 | `check_heading.py` | EKF 融合了不准的航向；陀螺仪零偏 | `references/odometry.md` |
-| 绕一圈回来对不上 | 是否回到起点、朝向是否相同 | 没有闭环；里程计权重太高 | `references/mapping.md` |
-| 路线穿过没建图的区域，规划很慢 | `check_map.py` | `free_thresh` 把未知当空地 | `references/map-and-localization.md` |
-| `no valid path found`，但地图上明明有路 | 只用静态地图试算 | 全局代价地图叠加了实时雷达，墙被加厚 | `references/planning.md` |
-| `Starting point in lethal space` | `analyze_run.py` 看离墙距离 | 外扩太大；车已经偏到墙边；目标或起点压着黑点 | `references/planning.md` |
-| `trajectory is not feasible` | 局部代价地图分辨率 | 格子太粗；TEB 自己改了路线 | `references/planning.md` |
-| 越走越贴一侧墙 | `analyze_run.py` 看“路线算了几次” | 行为树每秒从偏掉的位置重算 | `references/planning.md` |
-| 路线不在通道正中 | 先算物理上限 | 两侧代价区重叠，中间和边上一样贵 | `references/planning.md` |
-| 代价地图里墙糊成扇形、整块乱转 | `check_heading.py` | 里程计航向出错，局部代价地图又在 odom 坐标系 | `references/costmap-and-safety.md` |
-| 推手柄没反应，一顿一顿 | `/joy` 的 QoS、有谁在发 `/cmd_vel` | 可靠传输加深度 1；手柄空闲时一直发 0 | `references/odometry.md` |
-| 重启导航后定位不对 | 雷达点贴墙比例 | 初始位姿不准；停在玻璃旁或相似的通道里 | `references/map-and-localization.md` |
+“刚才过去了”不算。开始前就和用户定好标准，免得跑通一次就收工：
+
+- **跑够次数**：常用路线往返各 5 次以上，起点和朝向每次稍微变一变，中途不再改参数。改了就从头数。
+- **记四个数**：成功次数、离墙最近、偏离路线最多、路线重算次数。成功和后退看导航日志（`Goal succeeded`、`Running backup`），后三个用 `scripts/analyze_run.py` 算。成功但离墙只有 1–2 cm，下次很可能失败。
+- **失败一次也要看原因**，不要当成偶然。分清是参数、操作（比如车头背对出发），还是环境变了。
+- **别高估小样本**：全部成功时，能有把握说的成功率下限（95% 置信）大约是：5 次 55%，10 次 74%，20 次 86%，30 次 90%。汇报时说“10 次成功 10 次”，不说“100%”。
+
+调好的那一版存下来：参数、地图、行为树、一份录制和上面四个数，放进 git 或单独的目录。以后每次改动都和它比，**变差了就退回去**，不要在变差的基础上继续加补丁。
 
 ## 脚本
 
@@ -100,6 +117,7 @@ ros2 bag record -o run1 /tf /tf_static /scan /odom /imu/data_raw /cmd_vel /plan 
 
 按需要读，不用全读：
 
+- `references/first-setup.md`：新车或换过硬件后，从量尺寸到第一次试跑的完整顺序
 - `references/mapping.md`：录制、离线重放、怎么给建图参数打分、闭环误匹配
 - `references/odometry.md`：航向融合、零偏、陀螺仪突变、转弯半径、手柄
 - `references/map-and-localization.md`：导航地图怎么处理、AMCL 和 Cartographer 定位怎么选
